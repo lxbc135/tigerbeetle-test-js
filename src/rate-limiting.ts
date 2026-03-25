@@ -73,8 +73,8 @@ export class RateLimiting {
     this.client = client;
   }
 
-  async createUserAccount(): Promise<UserAccount> {
-    const accountId = id();
+  async createUserAccount(userAccountId: bigint): Promise<UserAccount> {
+    const accountId = userAccountId ?? id();
 
     const account: Account = {
       id: accountId,
@@ -94,10 +94,11 @@ export class RateLimiting {
 
     const errors = await this.client.createAccounts([account]);
 
-    if (errors.length > 0) {
+    // If the operator account already exists, that's fine - it means we've already created it in a previous run.
+    if (errors.length > 0 && errors[0].result !== CreateAccountError.exists) {
       const { result } = errors[0];
       throw new RateLimitingError(
-        `Failed to create user account ${accountId}: ${result}`
+        `Failed to create user account ${accountId}: ${CreateAccountError[result]}`
       );
     }
 
@@ -117,7 +118,7 @@ export class UserAccount {
   async resetLimit() {
     // TODO: handle partially spent limits
     const transfer = {
-      id: this.accountId,
+      id: id(),
       pending_id: 0n,
       debit_account_id: OPERATOR_ACCOUNT_ID,
       credit_account_id: this.accountId,
@@ -128,7 +129,7 @@ export class UserAccount {
       user_data_64: 0n,
       user_data_32: 0,
       timeout: 0,
-      flags: 0,
+      flags: TransferFlags.none,
       timestamp: 0n,
     };
 
@@ -142,6 +143,14 @@ export class UserAccount {
     }
   }
 
+  /**
+   * It's okay if this pending transfer is not posted within the timeout window,
+   * as it will simply expire and not affect the user's balance.
+   * This allows for some flexibility in processing requests without risking
+   *  permanent denial of service due to timing issues.
+   *
+   * @returns pending transfer ID
+   */
   public async pending(): Promise<bigint> {
     const transfer = {
       id: id(),
