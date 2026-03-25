@@ -11,9 +11,9 @@ console.log("Args:", args);
 async function main() {
   let client: RateLimiting | undefined;
   try {
-    const client = await RateLimiting.createRateLimiting();
+    client = await RateLimiting.createRateLimiting();
     const userAccount = await client.createUserAccount();
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 11; i++) {
       const pendingId = await userAccount.pending();
       await setTimeout(100); // Simulate processing time
       await userAccount.post(pendingId);

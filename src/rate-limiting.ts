@@ -4,6 +4,7 @@ import {
   AccountFlags,
   TransferFlags,
   CreateAccountError,
+  CreateTransferError,
   type Client,
   type Account,
 } from "tigerbeetle-node";
@@ -25,7 +26,7 @@ export class RateLimitingError extends Error {}
 
 const LEDGER_ID = 1;
 const ACCOUNT_CODE = 1;
-const OPERATOR_ACCOUNT_ID = 1n;
+const OPERATOR_ACCOUNT_ID = 9_001_000_000_000_000_001n;
 const nRequestsPerMinute = 10n;
 
 export class RateLimiting {
@@ -57,10 +58,11 @@ export class RateLimiting {
       timestamp: 0n,
     }]);
 
-    if (errors.length > 0) {
+    // If the operator account already exists, that's fine - it means another instance of this service is running.
+    if (errors.length > 0 && errors[0].result !== CreateAccountError.exists) {
       const { result } = errors[0];
       throw new RateLimitingError(
-        `Failed to create operator account: ${result}`
+        `Failed to create operator account: ${CreateAccountError[result]}`
       );
     }
 
@@ -127,7 +129,7 @@ export class UserAccount {
       user_data_32: 0,
       timeout: 0,
       flags: 0,
-      timestamp: BigInt(Date.now().valueOf()),
+      timestamp: 0n,
     };
 
     const errors = await this.client.createTransfers([transfer]);
@@ -135,7 +137,7 @@ export class UserAccount {
     if (errors.length > 0) {
       const { result } = errors[0];
       throw new RateLimitingError(
-        `Failed to reset limit for user ${this.accountId}: ${result}`
+        `Failed to reset limit for user ${this.accountId}: ${CreateTransferError[result]}`
       );
     }
   }
@@ -154,13 +156,13 @@ export class UserAccount {
       user_data_32: 0,
       timeout: 60, // Request expires after 60 seconds
       flags: TransferFlags.pending,
-      timestamp: BigInt(Date.now().valueOf()),
+      timestamp: 0n,
     };
     const errors = await this.client.createTransfers([transfer]);
     if (errors.length > 0) {
       const { result } = errors[0];
       throw new RateLimitingError(
-        `Failed to create pending request for user ${this.accountId}: ${result}`
+        `Failed to create pending request for user ${this.accountId}: ${CreateTransferError[result]}`
       );
     }
     return transfer.id;
@@ -178,15 +180,15 @@ export class UserAccount {
       user_data_128: 0n,
       user_data_64: 0n,
       user_data_32: 0,
-      timeout: 60, // Request expires after 60 seconds
+      timeout: 0,
       flags: TransferFlags.post_pending_transfer,
-      timestamp: BigInt(Date.now().valueOf()),
+      timestamp: 0n,
     };
     const errors = await this.client.createTransfers([transfer]);
     if (errors.length > 0) {
       const { result } = errors[0];
       throw new RateLimitingError(
-        `Failed to post pending request for user ${this.accountId}: ${result}`
+        `Failed to post pending request for user ${this.accountId}: ${CreateTransferError[result]}`
       );
     }
   }
